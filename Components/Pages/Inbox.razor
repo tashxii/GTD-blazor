@@ -1,0 +1,7 @@
+@page "/inbox"
+
+<PageTitle>@TaskState.Inbox.Label() - GTD</PageTitle>
+
+<h1>@TaskState.Inbox.Label()</h1>
+
+<TaskList Filter="TaskFilter.In(TaskState.Inbox)" @rendermode="InteractiveServer" />

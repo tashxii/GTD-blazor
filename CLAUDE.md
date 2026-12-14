@@ -2,27 +2,51 @@
 
 このファイルは、このリポジトリのコードを扱う際の Claude Code (claude.ai/code) 向けガイダンスです。
 
-## 現状
+## 概要
 
-GTD は Blazor Web App(.NET 10、単一プロジェクト)で、まだ `dotnet new blazor` テンプレートのままです。Home、Counter、Weather はサンプルページであり、ドメインモデル、永続化、認証、アプリケーションサービスはまだありません。
+自分専用の GTD アプリ。Blazor Web App(.NET 10)+ Ant Design Blazor + EF Core / SQLite。自宅 PC で常時稼働し、スマホからは Tailscale 経由で使う前提のため、ログイン機能はない。
+
+実装は段階的に進めている。
+
+1. 済: タスクの記録、整理、締め切り、完了一覧、ダッシュボード
+2. 済: プロジェクト、週次レビュー
+3. 未着手: 自動起動と Tailscale の設定
+
+作らないと決めたもの: 通知、繰り返し、優先度、タグ、コンテキスト、検索、手動の並べ替え、共有、オフライン対応、バックアップ機能。
 
 ## コマンド
 
 ```powershell
-dotnet build
-dotnet watch --launch-profile https   # ホットリロード。https://localhost:7239 と http://localhost:5162
-dotnet run --launch-profile http      # http://localhost:5162 のみ
+dotnet build GTD.slnx
+dotnet watch --launch-profile https   # https://localhost:7239 と http://localhost:5162
+dotnet test GTD.slnx
+dotnet test GTD.slnx --filter "FullyQualifiedName~TaskItemTests"
+
+# モデルを変えたらマイグレーションを追加する(起動時に自動で適用される)
+dotnet tool restore
+dotnet dotnet-ef migrations add <名前> -o Data/Migrations --project GTD.csproj
 ```
 
-テストプロジェクトと lint の設定はありません。テストプロジェクトを追加する場合は、専用のディレクトリを作り、`GTD.slnx` に登録します。`GTD.csproj` がリポジトリ直下にあるため、既定の glob によってサブディレクトリの `.cs` / `.razor` ファイルもコンパイル対象になります。リポジトリ内に置くプロジェクトは `DefaultItemExcludes` などで `GTD.csproj` から除外するか、リポジトリ直下の外に配置してください。
+SQLite では外部キーの追加などがテーブルの作り直しになり、トランザクションで保護されない。生成されたマイグレーションを確認し、`AddProjectsAndReviews` のように避けられる場合は書き換えること。
+
+データは `%LOCALAPPDATA%\GTD\gtd.db`(OneDrive の同期対象外)にあり、開発時の起動でも同じ実データを使う。動作確認では、環境変数 `DataDirectory` で別のフォルダーを指定すること。
+
+テストプロジェクトは `GTD.csproj` の配下にあるため、`DefaultItemExcludes` で `tests/**` を除外している。リポジトリ内に別のプロジェクトを足すときも除外が必要。
 
 ## アーキテクチャ
 
-- **レンダーモードは全体ではなくページ単位で指定します。** `Program.cs` は Interactive Server のみを登録し、`App.razor` は `<Routes />` をレンダーモードなしで描画するため、ページは既定で静的 SSR です。イベントハンドラーや `@bind` を持つコンポーネントは、自身または親に `@rendermode InteractiveServer` がない限り動作しません(`Counter.razor` を参照)。WebAssembly のクライアントプロジェクトはありません。
-- **レイアウトは常に静的です。** `MainLayout` と `NavMenu` は対話型ページの外側で描画されるため、その中では `@onclick` が動作しません。ナビゲーションの開閉は、チェックボックスと通常の JavaScript の `onclick` で実現しています。レイアウト内に対話的な部分が必要な場合は、レンダーモードを指定した別コンポーネントに切り出します。
-- **対話型ページはプリレンダリングされます。** そのため `OnInitializedAsync` は 2 回(プリレンダリング時と回線の接続後)実行されます。読み取り専用の非同期データについては、静的 SSR と `[StreamRendering]` を組み合わせる方法が `Weather.razor` にあります。
-- **Not Found の処理には入口が 2 つあります。** ルーターの `NotFoundPage` と、`Program.cs` の `UseStatusCodePagesWithReExecute("/not-found")` で、どちらも `Pages/NotFound.razor` を使います。ページのルートとミドルウェアのパスは一致させてください。
+- **ルールは `Tasks/TaskItem.cs` に集約する。** 状態の移り変わり(完了の取り消しで元の状態に戻る、連絡待ちから外すと相手と日数を消す、など)は `MoveTo` / `Reopen` だけで行う。`TaskService` は操作ごとに DbContext を作る。
+- **日時は UTC、締め切りは `DateOnly`。** 「今日」は `Clock.cs` の拡張メソッド(PC の時刻)で求め、`DateTime.Now` や `ToLocalTime()` は直接使わない。テストでは `TimeProvider` を差し替える。
+- **ページは静的 SSR、一覧だけが対話型。** 各ページは `<TaskList Filter="..." @rendermode="InteractiveServer" />` のような対話型コンポーネントを置くだけで、`MainLayout` と `NavMenu` は常に静的なので `@onclick` は動作しない。プリレンダリングがあるため、`TaskList` の読み込みは 2 回走る。
+- **一覧の条件と並び順は `Tasks/TaskFilter.cs` に集約する。** ページから対話型の `TaskList` へ渡すため、JSON にできる値だけを持つ record にしている。
+- **未完了のタスクを持つプロジェクトは完了にならない。** 完了の操作は `ProjectService.CompleteAsync` が拒否し、完了済みプロジェクトのタスクを未完了に戻すと、`TaskItem` がプロジェクトも未完了に戻す(そのため `Project` を読み込んでから変更すること)。
+- **レビューの対象期間は保存しない。** 前回と今回のレビューの日時から、対象の完了タスクをその都度求める。`/review?step=N` と段階を URL に持たせ、再読み込みしても続きから再開できる。
+- **記録欄 `CaptureForm` は Blazor のイベントを使わない。** スマホで回線が切れていても記録できるよう、`/capture` への通常のフォーム送信にしている。同じ理由で、`ReconnectModal` は画面を覆わず(`showModal()` ではなく `show()`)、記録欄に入力中の文字があれば自動の再読み込みもしない。
+- **Not Found の処理には入口が 2 つある。** ルーターの `NotFoundPage` と、`Program.cs` の `UseStatusCodePagesWithReExecute("/not-found")`。ページのルートとパスを一致させること。
 
-## スタイル
+## UI
 
-Bootstrap は `wwwroot/lib/bootstrap` に直接同梱しています(npm や libman は不使用)。コンポーネントのスタイルはスコープ付きの `.razor.css` に書き、`GTD.styles.css` にバンドルされます。Bootstrap Icons のフォントは含まれていません。`bi-*-nav-menu` の各アイコンは `NavMenu.razor.css` で定義された埋め込み SVG なので、ナビゲーションに新しいアイコンを追加するときは、このファイルにルールを追加する必要があります。
+- Ant Design Blazor を使う(Bootstrap は削除済み)。ポップアップやモーダルなど JavaScript が必要なものは、対話型コンポーネントの中でしか動作しない。静的な部分では `Card` や `Icon` のような表示だけのもの、または `ant-btn` などの CSS クラスを使う。
+- `Modal` 標準の OK ボタンは、入力エラーがあってもダイアログを閉じる。フォームを入れるときは `TaskEditor` のように `Footer` を自前にする。
+- `TextArea` に `MinRows` や `AutoSize` を指定すると、JavaScript のエラーが出る(1.6.2)。`Rows` を使う。
+- 画面の文言は日本語。カルチャは `Program.cs` で `ja-JP` に固定している。幅 640px 以下では、ナビゲーションが画面下部のタブになる。

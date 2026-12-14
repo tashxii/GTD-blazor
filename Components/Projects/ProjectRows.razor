@@ -1,0 +1,22 @@
+@* 表示だけなので、静的なページでも使える。 *@
+<ul class="projects">
+    @foreach (var project in Projects)
+    {
+        <li @key="project.Id">
+            <a href="projects/@project.Id">@project.Name</a>
+            @if (project.CompletedAt is null)
+            {
+                <span class="counts">未完了 @(project.OpenCount)件(うち次にやること @(project.NextCount)件)</span>
+            }
+            @if (project.IsStalled)
+            {
+                <Tag Color="TagColor.Orange">次の行動なし</Tag>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ProjectSummary> Projects { get; set; } = [];
+}

@@ -1,0 +1,21 @@
+.rename, .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.rename {
+    flex-wrap: nowrap;
+}
+
+.hint {
+    color: rgba(0, 0, 0, 0.6);
+}
+
+.stalled {
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    background: #fff7e6;
+}

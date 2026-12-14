@@ -10,13 +10,14 @@ resumeButton.addEventListener("click", resume);
 
 function handleReconnectStateChanged(event) {
     if (event.detail.state === "show") {
-        reconnectModal.showModal();
+        // showModal() だと画面全体が操作不能になり、回線切断中に記録欄が使えなくなる。
+        reconnectModal.show();
     } else if (event.detail.state === "hide") {
         reconnectModal.close();
     } else if (event.detail.state === "failed") {
         document.addEventListener("visibilitychange", retryWhenDocumentBecomesVisible);
     } else if (event.detail.state === "rejected") {
-        location.reload();
+        reloadUnlessCapturing();
     }
 }
 
@@ -34,7 +35,7 @@ async function retry() {
             // We'll reload the page so the user can continue using the app as quickly as possible.
             const resumeSuccessful = await Blazor.resumeCircuit();
             if (!resumeSuccessful) {
-                location.reload();
+                reloadUnlessCapturing();
             } else {
                 reconnectModal.close();
             }
@@ -49,7 +50,7 @@ async function resume() {
     try {
         const successful = await Blazor.resumeCircuit();
         if (!successful) {
-            location.reload();
+            reloadUnlessCapturing();
         }
     } catch {
         reconnectModal.classList.replace("components-reconnect-paused", "components-reconnect-resume-failed");
@@ -59,5 +60,12 @@ async function resume() {
 async function retryWhenDocumentBecomesVisible() {
     if (document.visibilityState === "visible") {
         await retry();
+    }
+}
+
+// 記録欄に入力中の文字があれば、失わないよう再読み込みを見送る(送信すればページごと新しくなる)。
+function reloadUnlessCapturing() {
+    if (!document.getElementById("capture-title")?.value) {
+        location.reload();
     }
 }

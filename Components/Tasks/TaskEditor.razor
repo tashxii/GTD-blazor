@@ -1,0 +1,75 @@
+@inject TaskService Tasks
+@inject ProjectService Projects
+
+<Modal Title="@("タスクの編集")" @bind-Visible="visible" Footer="footer" MaskClosable="false" DestroyOnClose>
+    <Form @ref="form" @key="taskId" Model="edit" Layout="FormLayout.Vertical" OnFinish="SaveAsync">
+        <FormItem Label="タイトル">
+            <Input @bind-Value="context.Title" />
+        </FormItem>
+        @if (context.State != TaskState.Done)
+        {
+            <FormItem Label="状態">
+                <RadioGroup @bind-Value="context.State">
+                    @foreach (var state in ActiveStates)
+                    {
+                        <Radio Value="state">@state.Label()</Radio>
+                    }
+                </RadioGroup>
+            </FormItem>
+        }
+        @if (context.State == TaskState.Waiting)
+        {
+            <FormItem Label="待っている相手">
+                <Input @bind-Value="context.WaitingFor" />
+            </FormItem>
+        }
+        <FormItem Label="締め切り(過ぎると本当に困る日)">
+            <DatePicker @bind-Value="context.DueDate" Placeholder="@("日付を選択")" />
+        </FormItem>
+        <FormItem Label="プロジェクト">
+            <Select TItem="ProjectSummary" TItemValue="int?" DataSource="projects" @bind-Value="context.ProjectId"
+                    ItemValue="p => p.Id" ItemLabel="p => p.Name" AllowClear
+                    Placeholder="@("なし")" />
+        </FormItem>
+        <FormItem Label="メモ">
+            <TextArea @bind-Value="context.Memo" Rows="3" />
+        </FormItem>
+    </Form>
+</Modal>
+
+@code {
+    private static readonly TaskState[] ActiveStates =
+        [TaskState.Inbox, TaskState.Next, TaskState.Waiting, TaskState.Someday];
+
+    // Modal 標準の OK ボタンは、入力エラーがあってもダイアログを閉じてしまうため使わない。
+    private RenderFragment footer => @<text>
+        <Button OnClick="() => visible = false">キャンセル</Button>
+        <Button Type="ButtonType.Primary" OnClick="() => form.Submit()">保存</Button>
+    </text>;
+
+    private bool visible;
+    private int taskId;
+    private TaskEdit edit = new();
+    private List<ProjectSummary> projects = [];
+    private Form<TaskEdit> form = default!;
+
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    public async Task OpenAsync(TaskItem task)
+    {
+        // 完了したプロジェクトは選べない。ただし、すでに選ばれているものは表示する。
+        projects = (await Projects.ListAsync()).Where(p => p.CompletedAt is null || p.Id == task.ProjectId).ToList();
+        taskId = task.Id;
+        edit = TaskEdit.From(task);
+        visible = true;
+        StateHasChanged();
+    }
+
+    private async Task SaveAsync()
+    {
+        await Tasks.UpdateAsync(taskId, edit);
+        visible = false;
+        await OnSaved.InvokeAsync();
+    }
+}

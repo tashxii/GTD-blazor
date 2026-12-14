@@ -1,0 +1,7 @@
+@page "/next"
+
+<PageTitle>@TaskState.Next.Label() - GTD</PageTitle>
+
+<h1>@TaskState.Next.Label()</h1>
+
+<TaskList Filter="TaskFilter.In(TaskState.Next)" @rendermode="InteractiveServer" />

@@ -1,0 +1,45 @@
+@inject ProjectService Projects
+
+<form class="add" @onsubmit="AddAsync">
+    <Input @bind-Value="name" Placeholder="@("新しいプロジェクト(終わりのあるもの)")" />
+    <Button HtmlType="submit">作成</Button>
+</form>
+
+@if (projects is not null)
+{
+    var active = projects.Where(p => p.CompletedAt is null).ToList();
+    var completed = projects.Where(p => p.CompletedAt is not null).OrderByDescending(p => p.CompletedAt).ToList();
+
+    if (active.Count == 0)
+    {
+        <Empty Description="@("進行中のプロジェクトはありません")" />
+    }
+    <ProjectRows Projects="active" />
+
+    if (completed.Count > 0)
+    {
+        <details>
+            <summary>完了したプロジェクト(@completed.Count)</summary>
+            <ProjectRows Projects="completed" />
+        </details>
+    }
+}
+
+@code {
+    private List<ProjectSummary>? projects;
+    private string name = "";
+
+    protected override async Task OnInitializedAsync() => projects = await Projects.ListAsync();
+
+    private async Task AddAsync()
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        await Projects.CreateAsync(name);
+        name = "";
+        projects = await Projects.ListAsync();
+    }
+}

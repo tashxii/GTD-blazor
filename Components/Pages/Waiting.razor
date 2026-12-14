@@ -1,0 +1,7 @@
+@page "/waiting"
+
+<PageTitle>@TaskState.Waiting.Label() - GTD</PageTitle>
+
+<h1>@TaskState.Waiting.Label()</h1>
+
+<TaskList Filter="TaskFilter.In(TaskState.Waiting)" @rendermode="InteractiveServer" />

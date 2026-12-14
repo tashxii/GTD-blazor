@@ -1,0 +1,7 @@
+@page "/someday"
+
+<PageTitle>@TaskState.Someday.Label() - GTD</PageTitle>
+
+<h1>@TaskState.Someday.Label()</h1>
+
+<TaskList Filter="TaskFilter.In(TaskState.Someday)" @rendermode="InteractiveServer" />

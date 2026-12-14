@@ -1,0 +1,22 @@
+.heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+}
+
+.steps {
+    margin: 0.5rem 0 1.5rem;
+}
+
+.buttons {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1.5rem;
+}
+
+/* 狭い画面では縦に並んで場所を取るため、見出しの「1 / 5」だけにする */
+@media (max-width: 640.98px) {
+    .steps {
+        display: none;
+    }
+}

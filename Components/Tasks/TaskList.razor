@@ -1,0 +1,183 @@
+@inject TaskService Tasks
+@inject TimeProvider Time
+
+@if (completed is { } done)
+{
+    <div class="completed" role="status">
+        <span>「@done.Title」を完了しました</span>
+        <Button Type="ButtonType.Link" OnClick="() => UndoAsync(done)">元に戻す</Button>
+    </div>
+}
+
+@if (reopened is { } restored)
+{
+    <div class="completed" role="status">「@restored.Title」を「@restored.StateBeforeDone?.Label()」に戻しました</div>
+}
+
+@if (tasks is { Count: 0 })
+{
+    <Empty Description="@("タスクはありません")" />
+}
+else if (tasks is not null)
+{
+    <ul class="tasks">
+        @foreach (var task in tasks)
+        {
+            <li @key="task.Id">
+                @if (task.State != TaskState.Done)
+                {
+                    <Button Class="complete" Shape="ButtonShape.Circle" Icon="check" AriaLabel="@($"「{task.Title}」を完了にする")"
+                            OnClick="() => CompleteAsync(task)" />
+                }
+                <div class="body">
+                    <div class="title">@task.Title</div>
+                    @if (task.Memo is not null)
+                    {
+                        <div class="memo">@task.Memo</div>
+                    }
+                    <div class="meta">
+                        @if (Filter.State is null && task.State != TaskState.Done)
+                        {
+                            <Tag>@task.State.Label()</Tag>
+                        }
+                        @if (task.CompletedAt is { } completedAt)
+                        {
+                            <span>@Time.LocalDate(completedAt).ToString("yyyy/M/d(ddd)") 完了</span>
+                        }
+                        else if (task.DueDate is { } due)
+                        {
+                            <Tag Color="@DueColor(due)">@DueText(due)</Tag>
+                        }
+                        @if (task.Project is { } project && Filter.ProjectId is null)
+                        {
+                            <a class="project" href="projects/@project.Id"><Icon Type="project" /> @project.Name</a>
+                        }
+                        @if (task.State == TaskState.Waiting)
+                        {
+                            <span>@WaitingText(task)</span>
+                        }
+                    </div>
+                </div>
+                <div class="actions">
+                    @if (task.State == TaskState.Done)
+                    {
+                        <Button Size="ButtonSize.Small" OnClick="() => ReopenAsync(task)">未完了に戻す</Button>
+                    }
+                    else
+                    {
+                        @foreach (var state in QuickMoves.Where(s => s != task.State))
+                        {
+                            <Button Size="ButtonSize.Small" OnClick="() => MoveAsync(task, state)">@state.Label()</Button>
+                        }
+                    }
+                    <Button Size="ButtonSize.Small" Type="ButtonType.Text" Icon="edit" AriaLabel="編集" OnClick="() => Edit(task)" />
+                    <Popconfirm Title="@($"「{task.Title}」を削除しますか?")" OkText="削除" CancelText="キャンセル"
+                                Placement="Placement.TopRight" OnConfirm="() => DeleteAsync(task)">
+                        <Button Size="ButtonSize.Small" Type="ButtonType.Text" Danger Icon="delete" AriaLabel="削除" />
+                    </Popconfirm>
+                </div>
+            </li>
+        }
+    </ul>
+}
+
+<TaskEditor @ref="editor" OnSaved="ChangedAsync" />
+
+<AntContainer />
+
+@code {
+    private static readonly TaskState[] QuickMoves = [TaskState.Next, TaskState.Waiting, TaskState.Someday];
+
+    private List<TaskItem>? tasks;
+    private TaskItem? completed;
+    private TaskItem? reopened;
+    private TaskEditor editor = default!;
+
+    private TaskFilter? loadedFilter;
+
+    [Parameter, EditorRequired]
+    public TaskFilter Filter { get; set; } = default!;
+
+    /// <summary>タスクが変更されたあとに呼ばれる。</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // 親の再描画だけで読み直すと、直前の操作の「元に戻す」が消えてしまう。
+        if (Filter == loadedFilter)
+        {
+            return;
+        }
+
+        loadedFilter = Filter;
+        completed = null;
+        reopened = null;
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync() => tasks = await Tasks.ListAsync(Filter);
+
+    private async Task ChangedAsync()
+    {
+        await ReloadAsync();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task CompleteAsync(TaskItem task)
+    {
+        await Tasks.MoveAsync(task.Id, TaskState.Done);
+        completed = task;
+        await ChangedAsync();
+    }
+
+    private async Task UndoAsync(TaskItem task)
+    {
+        await Tasks.ReopenAsync(task.Id);
+        completed = null;
+        await ChangedAsync();
+    }
+
+    private async Task ReopenAsync(TaskItem task)
+    {
+        await Tasks.ReopenAsync(task.Id);
+        reopened = task;
+        await ChangedAsync();
+    }
+
+    private async Task MoveAsync(TaskItem task, TaskState state)
+    {
+        await Tasks.MoveAsync(task.Id, state);
+        await ChangedAsync();
+    }
+
+    private async Task DeleteAsync(TaskItem task)
+    {
+        await Tasks.DeleteAsync(task.Id);
+        await ChangedAsync();
+    }
+
+    private Task Edit(TaskItem task) => editor.OpenAsync(task);
+
+    private string DueColor(DateOnly due) => due < Time.Today() ? "red" : due == Time.Today() ? "orange" : "blue";
+
+    private string DueText(DateOnly due)
+    {
+        var days = due.DayNumber - Time.Today().DayNumber;
+        var date = due.ToString(due.Year == Time.Today().Year ? "M/d(ddd)" : "yyyy/M/d(ddd)");
+        return days switch
+        {
+            < 0 => $"{date} {-days}日超過",
+            0 => $"{date} 今日",
+            _ => date,
+        };
+    }
+
+    private string WaitingText(TaskItem task)
+    {
+        var since = Time.LocalDate(task.WaitingSince!.Value);
+        var days = Time.Today().DayNumber - since.DayNumber;
+        var elapsed = days == 0 ? "今日から" : $"{days}日経過";
+        return task.WaitingFor is null ? elapsed : $"{task.WaitingFor} / {elapsed}";
+    }
+}

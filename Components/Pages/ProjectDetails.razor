@@ -1,0 +1,26 @@
+@page "/projects/{Id:int}"
+@inject ProjectService Projects
+@inject NavigationManager Navigation
+
+@if (project is not null)
+{
+    <PageTitle>@project.Name - GTD</PageTitle>
+
+    <ProjectView Id="Id" @rendermode="InteractiveServer" />
+}
+
+@code {
+    private ProjectSummary? project;
+
+    [Parameter]
+    public int Id { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        project = await Projects.FindAsync(Id);
+        if (project is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+}

@@ -1,0 +1,25 @@
+@inject ReviewService Reviews
+@inject NavigationManager Navigation
+
+<div class="finish">
+    <label for="review-memo">ひとことメモ(任意)</label>
+    <TextArea Id="review-memo" @bind-Value="memo" Rows="3" />
+    <Button Type="ButtonType.Primary" Loading="saving" OnClick="FinishAsync">レビューを完了</Button>
+</div>
+
+@code {
+    private string? memo;
+    private bool saving;
+
+    private async Task FinishAsync()
+    {
+        if (saving)
+        {
+            return;
+        }
+
+        saving = true;
+        var id = await Reviews.FinishAsync(memo);
+        Navigation.NavigateTo($"review/history/{id}");
+    }
+}

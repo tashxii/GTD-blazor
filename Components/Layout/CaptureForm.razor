@@ -1,0 +1,35 @@
+@inject NavigationManager Navigation
+
+@* 回線が切れていても記録できるよう、Blazorのイベントではなく通常のフォーム送信を使う。 *@
+<form class="capture" method="post" action="/capture">
+    <AntiforgeryToken />
+    <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+    <input id="capture-title" class="ant-input ant-input-lg" name="title" required autocomplete="off"
+           placeholder="思いついたことをInboxへ" aria-label="Inboxに追加するタスク" autofocus="@captured" />
+    <button type="submit" class="ant-btn ant-btn-primary ant-btn-lg">追加</button>
+</form>
+@if (captured)
+{
+    <p class="captured" role="status">Inboxに追加しました</p>
+}
+
+@code {
+    public const string CapturedCookie = "captured";
+
+    private bool captured;
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string ReturnUrl => "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+
+    protected override void OnInitialized()
+    {
+        // 追加直後の1回だけ結果を表示する。
+        if (HttpContext?.Request.Cookies.ContainsKey(CapturedCookie) == true)
+        {
+            captured = true;
+            HttpContext.Response.Cookies.Delete(CapturedCookie);
+        }
+    }
+}

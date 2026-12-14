@@ -1,30 +1,25 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">GTD</a>
-    </div>
-</div>
+<nav class="nav" aria-label="メインメニュー">
+    <div class="brand">GTD</div>
+    @foreach (var (href, icon, label, shortLabel) in Items)
+    {
+        <NavLink class="nav-link" href="@href" Match="@(href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+            <Icon Type="@icon" />
+            <span class="label">@label</span>
+            <span class="short-label">@shortLabel</span>
+        </NavLink>
+    }
+</nav>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
-
-<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="nav flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="counter">
-                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Counter
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="weather">
-                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Weather
-            </NavLink>
-        </div>
-    </nav>
-</div>
-
+@code {
+    private static readonly (string Href, string Icon, string Label, string ShortLabel)[] Items =
+    [
+        ("", "dashboard", "ダッシュボード", "ホーム"),
+        ("inbox", "inbox", TaskState.Inbox.Label(), "Inbox"),
+        ("next", "thunderbolt", TaskState.Next.Label(), "次にやる"),
+        ("waiting", "clock-circle", TaskState.Waiting.Label(), "連絡待ち"),
+        ("someday", "bulb", TaskState.Someday.Label(), "いつか"),
+        ("projects", "project", "プロジェクト", "プロジェクト"),
+        ("review", "calendar", "週次レビュー", "レビュー"),
+        ("done", "check-circle", TaskState.Done.Label(), "完了"),
+    ];
+}

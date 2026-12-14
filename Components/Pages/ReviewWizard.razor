@@ -1,0 +1,90 @@
+@page "/review"
+@inject ReviewService Reviews
+@inject ProjectService Projects
+@inject TimeProvider Time
+
+@* 段階を URL に持たせ、途中で回線が切れて再読み込みになっても続きから再開できるようにする。 *@
+
+<PageTitle>週次レビュー - GTD</PageTitle>
+
+<div class="heading">
+    <h1>週次レビュー</h1>
+    <a href="review/history">過去のレビュー</a>
+</div>
+
+<div class="steps">
+    <Steps Current="step - 1" Size="StepsSize.Small">
+        @foreach (var title in Titles)
+        {
+            <Step Title="@title" />
+        }
+    </Steps>
+</div>
+
+<h2>@step / @Titles.Length @Titles[step - 1]</h2>
+
+@switch (step)
+{
+    case 1:
+        <p>
+            @(last is null
+                ? "はじめてのレビューです。これまでに完了したものを振り返りましょう。"
+                : $"前回({Time.LocalDate(last.FinishedAt):M/d(ddd)})のレビュー以降に完了したものです。")
+        </p>
+        <TaskList @key="step" Filter="TaskFilter.Completed(last?.FinishedAt)" @rendermode="InteractiveServer" />
+        break;
+    case 2:
+        <p>1つずつ行き先を決めて、空にします。</p>
+        <TaskList @key="step" Filter="TaskFilter.In(TaskState.Inbox)" @rendermode="InteractiveServer" />
+        break;
+    case 3:
+        <p>まだやるべきことか、締め切りは正しいか、催促が必要な連絡待ちはないかを確かめます。</p>
+        <TaskList @key="step" Filter="@(new TaskFilter { NextOrWaiting = true })" @rendermode="InteractiveServer" />
+        break;
+    case 4:
+        <p>始めたいものは「次にやること」へ移し、もうやらないものは削除します。</p>
+        <TaskList @key="step" Filter="TaskFilter.In(TaskState.Someday)" @rendermode="InteractiveServer" />
+        break;
+    case 5:
+        @if (stalled.Count == 0)
+        {
+            <p>次にやることがないプロジェクトはありません。</p>
+        }
+        else
+        {
+            <p>次にやることがないプロジェクトです。開いて次の行動を決めるか、終わっていれば完了にします。</p>
+            <ProjectRows Projects="stalled" />
+        }
+        <FinishReview @rendermode="InteractiveServer" />
+        break;
+}
+
+<div class="buttons">
+    @if (step > 1)
+    {
+        <a class="ant-btn" href="review?step=@(step - 1)">前へ</a>
+    }
+    @if (step < Titles.Length)
+    {
+        <a class="ant-btn ant-btn-primary" href="review?step=@(step + 1)">次へ</a>
+    }
+</div>
+
+@code {
+    private static readonly string[] Titles =
+        ["完了したもの", "Inbox", "次にやること・連絡待ち", "いつかやる", "プロジェクト"];
+
+    private int step;
+    private Review? last;
+    private List<ProjectSummary> stalled = [];
+
+    [SupplyParameterFromQuery(Name = "step")]
+    private int? StepQuery { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        step = Math.Clamp(StepQuery ?? 1, 1, Titles.Length);
+        last = await Reviews.LastAsync();
+        stalled = (await Projects.ListAsync()).Where(p => p.IsStalled).ToList();
+    }
+}

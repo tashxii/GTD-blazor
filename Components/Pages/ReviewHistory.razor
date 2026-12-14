@@ -1,0 +1,31 @@
+@page "/review/history"
+@inject ReviewService Reviews
+@inject TimeProvider Time
+
+<PageTitle>過去のレビュー - GTD</PageTitle>
+
+<h1>過去のレビュー</h1>
+
+@if (reviews.Count == 0)
+{
+    <Empty Description="@("まだレビューはありません")" />
+}
+<ul class="reviews">
+    @foreach (var (review, _, count) in reviews)
+    {
+        <li>
+            <a href="review/history/@review.Id">@Time.LocalDate(review.FinishedAt).ToString("yyyy/M/d(ddd)")</a>
+            <span>完了 @(count)件</span>
+            @if (review.Memo is not null)
+            {
+                <div class="memo">@review.Memo</div>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    private List<ReviewSummary> reviews = [];
+
+    protected override async Task OnInitializedAsync() => reviews = await Reviews.ListAsync();
+}

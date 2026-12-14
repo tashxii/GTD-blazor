@@ -1,0 +1,74 @@
+@page "/"
+@inject TaskService Tasks
+@inject ReviewService Reviews
+
+<PageTitle>ダッシュボード - GTD</PageTitle>
+
+<h1>ダッシュボード</h1>
+
+<h2>締め切り</h2>
+<div class="cards">
+    @foreach (var (bucket, href, color) in DueCards)
+    {
+        var count = counts.Due[bucket];
+        <a href="@href">
+            <Card Hoverable>
+                <Statistic Title="@bucket.Label()" Value="count" ValueStyle="@(count > 0 ? $"color: {color}" : "")" />
+            </Card>
+        </a>
+    }
+</div>
+
+<h2>リスト</h2>
+<div class="cards lists">
+    @foreach (var (state, href) in StateCards)
+    {
+        <a href="@href">
+            <Card Hoverable>
+                <Statistic Title="@state.Label()" Value="counts.ByState.GetValueOrDefault(state)" />
+            </Card>
+        </a>
+    }
+</div>
+
+<h2>週次レビュー</h2>
+<div class="cards">
+    <a href="review">
+        <Card Hoverable>
+            <Statistic Title="@("前回のレビュー")" Value="LastReview" ValueStyle="@(daysSinceReview >= 7 ? "color: #cf1322" : "")" />
+        </Card>
+    </a>
+</div>
+
+@code {
+    private static readonly (DueBucket Bucket, string Href, string Color)[] DueCards =
+    [
+        (DueBucket.Overdue, "due/overdue", "#cf1322"),
+        (DueBucket.Today, "due/today", "#d46b08"),
+        (DueBucket.Week, "due/week", "#096dd9"),
+    ];
+
+    private static readonly (TaskState State, string Href)[] StateCards =
+    [
+        (TaskState.Inbox, "inbox"),
+        (TaskState.Next, "next"),
+        (TaskState.Waiting, "waiting"),
+        (TaskState.Done, "done"),
+    ];
+
+    private DashboardCounts counts = default!;
+    private int? daysSinceReview;
+
+    private string LastReview => daysSinceReview switch
+    {
+        null => "未実施",
+        0 => "今日",
+        _ => $"{daysSinceReview}日前",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        counts = await Tasks.CountAsync();
+        daysSinceReview = await Reviews.DaysSinceLastAsync();
+    }
+}

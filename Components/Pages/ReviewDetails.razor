@@ -1,0 +1,39 @@
+@page "/review/history/{Id:int}"
+@inject ReviewService Reviews
+@inject TimeProvider Time
+@inject NavigationManager Navigation
+
+@if (summary is not null)
+{
+    var date = Time.LocalDate(summary.Review.FinishedAt).ToString("yyyy/M/d(ddd)");
+
+    <PageTitle>@(date)のレビュー - GTD</PageTitle>
+
+    <h1>@(date)のレビュー</h1>
+
+    @if (summary.Review.Memo is not null)
+    {
+        <p class="memo">@summary.Review.Memo</p>
+    }
+
+    <h2>完了したもの(@(summary.CompletedCount)件)</h2>
+    <TaskList Filter="summary.Completed" @rendermode="InteractiveServer" />
+
+    <p class="back"><a href="review/history">過去のレビュー</a></p>
+}
+
+@code {
+    private ReviewSummary? summary;
+
+    [Parameter]
+    public int Id { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        summary = (await Reviews.ListAsync()).FirstOrDefault(r => r.Review.Id == Id);
+        if (summary is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+}

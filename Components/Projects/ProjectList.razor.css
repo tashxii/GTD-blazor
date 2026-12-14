@@ -1,0 +1,13 @@
+.add {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+details {
+    margin-top: 1.5rem;
+}
+
+summary {
+    cursor: pointer;
+}

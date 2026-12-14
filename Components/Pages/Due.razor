@@ -1,0 +1,33 @@
+@page "/due/{Slug}"
+@inject NavigationManager Navigation
+
+@if (bucket is { } b)
+{
+    <PageTitle>@b.Label() - GTD</PageTitle>
+
+    <h1>@b.Label()</h1>
+
+    <TaskList Filter="TaskFilter.DueIn(b)" @rendermode="InteractiveServer" />
+}
+
+@code {
+    private DueBucket? bucket;
+
+    [Parameter]
+    public string Slug { get; set; } = "";
+
+    protected override void OnParametersSet()
+    {
+        bucket = Slug switch
+        {
+            "overdue" => DueBucket.Overdue,
+            "today" => DueBucket.Today,
+            "week" => DueBucket.Week,
+            _ => null,
+        };
+        if (bucket is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+}

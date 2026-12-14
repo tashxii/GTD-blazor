@@ -1,0 +1,97 @@
+@inject ProjectService Projects
+@inject TimeProvider Time
+@inject NavigationManager Navigation
+
+@if (project is not null)
+{
+    @if (renaming)
+    {
+        <form class="rename" @onsubmit="RenameAsync">
+            <Input @bind-Value="newName" AutoFocus />
+            <Button Type="ButtonType.Primary" HtmlType="submit">保存</Button>
+            <Button OnClick="() => renaming = false">キャンセル</Button>
+        </form>
+    }
+    else
+    {
+        <h1>@project.Name</h1>
+    }
+
+    <div class="toolbar">
+        @if (project.CompletedAt is { } completedAt)
+        {
+            <Tag Color="TagColor.Green">@Time.LocalDate(completedAt).ToString("yyyy/M/d(ddd)") 完了</Tag>
+            <Button Size="ButtonSize.Small" OnClick="ReopenAsync">未完了に戻す</Button>
+        }
+        else
+        {
+            <Button Size="ButtonSize.Small" Disabled="project.OpenCount > 0" OnClick="CompleteAsync">プロジェクトを完了</Button>
+        }
+        <Button Size="ButtonSize.Small" Type="ButtonType.Text" Icon="edit" AriaLabel="名前を変更" OnClick="StartRenaming" />
+        <Popconfirm Title="@($"「{project.Name}」を削除しますか? タスクは残ります。")" OkText="削除" CancelText="キャンセル"
+                    OnConfirm="DeleteAsync">
+            <Button Size="ButtonSize.Small" Type="ButtonType.Text" Danger Icon="delete" AriaLabel="プロジェクトを削除" />
+        </Popconfirm>
+        @if (project.OpenCount > 0)
+        {
+            <span class="hint">未完了のタスクが@(project.OpenCount)件あるため、まだ完了にできません</span>
+        }
+    </div>
+    @if (project.IsStalled)
+    {
+        <p class="stalled">次にやることがありません。次の行動を決めるか、終わっていれば完了にしてください。</p>
+    }
+
+    <TaskList Filter="TaskFilter.InProject(Id)" OnChanged="ReloadAsync" />
+}
+
+@code {
+    private ProjectSummary? project;
+    private bool renaming;
+    private string newName = "";
+
+    [Parameter]
+    public int Id { get; set; }
+
+    protected override Task OnParametersSetAsync()
+    {
+        renaming = false;
+        return ReloadAsync();
+    }
+
+    private async Task ReloadAsync() => project = await Projects.FindAsync(Id);
+
+    private void StartRenaming()
+    {
+        newName = project!.Name;
+        renaming = true;
+    }
+
+    private async Task RenameAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(newName))
+        {
+            await Projects.RenameAsync(Id, newName);
+            renaming = false;
+            await ReloadAsync();
+        }
+    }
+
+    private async Task CompleteAsync()
+    {
+        await Projects.CompleteAsync(Id);
+        await ReloadAsync();
+    }
+
+    private async Task ReopenAsync()
+    {
+        await Projects.ReopenAsync(Id);
+        await ReloadAsync();
+    }
+
+    private async Task DeleteAsync()
+    {
+        await Projects.DeleteAsync(Id);
+        Navigation.NavigateTo("projects");
+    }
+}
